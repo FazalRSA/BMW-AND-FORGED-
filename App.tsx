@@ -27,7 +27,7 @@ import { Button, IconButton } from './components/journey/ui';
 import { UserRound } from 'lucide-react';
 import { FadeOutFrame, TURN_VIEWS, ViewHotspots } from './components/journey/ViewHotspots';
 import RenderedCarView, { RENDER_ASPECT, loadRenderManifest } from './components/journey/RenderedCarView';
-import { backdropCss, hasBodies, loadFramesCars, loadPlates, loadStillsManifest, loadWheelLayers, NO_WHEEL_LAYERS, plateUrl, renderedStills, wheelLayerFor, type FramesLayout, type WheelLayers } from './services/renderedBody';
+import { backdropCss, hasBodies, layersMatchRim, loadFramesCars, loadPlates, loadStillsManifest, loadWheelLayers, NO_WHEEL_LAYERS, plateUrl, renderedStills, wheelLayerFor, type FramesLayout, type WheelLayers } from './services/renderedBody';
 
 // Pages off the main journey load on demand
 const ForgedPage = lazy(() => import('./components/ForgedPage').then((m) => ({ default: m.ForgedPage })));
@@ -394,8 +394,12 @@ export const App: React.FC = () => {
   const rendered = route.name === 'configure' && (framesCar || (!autoRotate && !liveSpin)) && (renderedCars[selectedCar.id]?.includes(cameraView) ?? false);
   const hasPlate = rendered && (plates[selectedCar.id]?.includes(cameraView) ?? false);
   // The path-traced wheels for this view and wheel choice (render_car.py --wheel-layer), drawn over the body; the live
-  // wheels hide only once the image is in, so a choice without a layer (or one still loading) shows the live ones
-  const wheelLayer = rendered ? wheelLayerFor(wheelLayers, selectedCar.id, cameraView, selectedWheel.id, selectedFinish.id, selectedSize) : null;
+  // wheels hide only once the image is in, so a choice without a layer (or one still loading) shows the live ones.
+  // A rim uploaded in /admin after its layers were rendered has no layer: the new model shows live instead.
+  const wheelLayer =
+    rendered && layersMatchRim(selectedWheel)
+      ? wheelLayerFor(wheelLayers, selectedCar.id, cameraView, selectedWheel.id, selectedFinish.id, selectedSize)
+      : null;
   const [wheelLayerLoaded, setWheelLayerLoaded] = useState<string | null>(null);
   const wheelLayerShown = !!wheelLayer && wheelLayerLoaded === wheelLayer.url;
   useEffect(() => {
@@ -777,7 +781,9 @@ export const App: React.FC = () => {
         // Cars with pre-rendered bodies get stills made the way the configurator draws them (same body, tone curve and
         // backdrop, the path-traced wheels or else the live ones on top); the others, or if that fails, the live 3D car
         if (!hasBodies(stillCars, selectedCar.id, views)) return live();
-        renderedStills(engine, selectedCar.id, selectedPaint, views, 1600, 900, { wheelId: selectedWheel.id, finishId: selectedFinish.id, size: selectedSize })
+        // a rim uploaded since its layers were rendered: the stills draw it live too (no choice = live wheels)
+        const choice = layersMatchRim(selectedWheel) ? { wheelId: selectedWheel.id, finishId: selectedFinish.id, size: selectedSize } : undefined;
+        renderedStills(engine, selectedCar.id, selectedPaint, views, 1600, 900, choice)
           .then((imgs) => (imgs.length === views.length ? token === stillsToken.current && setSummaryImages(imgs) : live()))
           .catch(live);
       };

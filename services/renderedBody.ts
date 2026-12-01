@@ -1,4 +1,5 @@
-import type { CameraViewPreset, PaintColor } from '../types';
+import type { CameraViewPreset, PaintColor, WheelDesign } from '../types';
+import { WHEEL_DESIGNS } from '../data/configuratorData';
 import type { CarConfiguratorEngine } from './CarConfiguratorEngine';
 
 /**
@@ -97,6 +98,21 @@ export const loadWheelLayers = (): Promise<WheelLayers> =>
     .then((j: WheelLayers) => (Array.isArray(j?.names) && j.cars && typeof j.cars === 'object' ? j : NO_WHEEL_LAYERS))
     .catch(() => NO_WHEEL_LAYERS);
 /** The layer for this car, view, wheel, finish and size ('20"'), or null when it has not been rendered. */
+/**
+ * True when the wheel still uses the rim files its path-traced layers were rendered from. The layers are made from
+ * the bundled catalogue's files (scripts/prerender/wheel-combos.ts), so a rim uploaded in /admin since (a new
+ * model_url, rear file or flip in Supabase) gets the live 3D rim instead of an old picture of the previous one.
+ */
+export function layersMatchRim(wheel: Pick<WheelDesign, 'id' | 'modelUrl' | 'rearModelUrl' | 'modelFlip'>): boolean {
+  const bundled = WHEEL_DESIGNS.find((w) => w.id === wheel.id);
+  if (!bundled?.modelUrl) return false;
+  return (
+    bundled.modelUrl === (wheel.modelUrl ?? null) &&
+    (bundled.rearModelUrl ?? null) === (wheel.rearModelUrl ?? null) &&
+    !!bundled.modelFlip === !!wheel.modelFlip
+  );
+}
+
 export function wheelLayerFor(layers: WheelLayers, carId: string, view: CameraViewPreset, wheelId: string, finishId: string, size: string) {
   const entry = layers.cars[carId]?.[view];
   if (!entry) return null;
