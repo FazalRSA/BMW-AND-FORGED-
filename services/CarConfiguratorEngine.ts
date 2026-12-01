@@ -2345,6 +2345,16 @@ export class CarConfiguratorEngine {
     return m ? +m[1] : 0.1;
   })();
 
+  /**
+   * The same, on the configurator's stage look. At 0.1 a satin-black wheel reads as black (the dark studio gives it
+   * nothing to reflect); 0.2 keeps the finish dark but shows its spokes and sheen. 0.35 and up turn BlackMatte grey.
+   * Compared on the M4 (BlackMatte, 20") with ?wheelEnv=. The grey viewer keeps WHEEL_ENV.
+   */
+  static WHEEL_ENV_STAGE: number = (() => {
+    const m = typeof window !== 'undefined' ? /[?&]wheelEnv=([0-9.]+)/.exec(window.location.search) : null;
+    return m ? +m[1] : 0.2;
+  })();
+
   static SOFTBOX_INTENSITY: number = (() => {
     const m = typeof window !== 'undefined' ? /[?&]envi=([0-9.]+)/.exec(window.location.search) : null;
     return m ? +m[1] : 0.28;
@@ -2986,7 +2996,7 @@ export class CarConfiguratorEngine {
    */
   private syncWheelEnvironment() {
     const map = this.look !== 'studio' && this.environmentTarget ? this.environmentTarget.texture : null;
-    const strength = map ? CarConfiguratorEngine.WHEEL_ENV : 1;
+    const strength = map ? (this.look === 'stage' ? CarConfiguratorEngine.WHEEL_ENV_STAGE : CarConfiguratorEngine.WHEEL_ENV) : 1;
     const set = (m: THREE.MeshStandardMaterial, share: number) => {
       if (m.envMap !== map) {
         m.envMap = map;
