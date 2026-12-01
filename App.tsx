@@ -417,6 +417,8 @@ export const App: React.FC = () => {
     lastShown.current = rendered ? { carId: selectedCar.id, view: cameraView, paint: selectedPaint, layer: wheelLayerShown ? wheelLayer : null } : null;
   });
   const drag = useRef<{ x: number; acc: number; live: boolean } | null>(null);
+  /** Set when a drag hands the car to the live engine: the next camera update must not snap to the view chip */
+  const handoverRef = useRef(false);
   const [dragging, setDragging] = useState(false);
   const onStageDown = (e: React.PointerEvent) => {
     if (rendered && e.isPrimary && e.button === 0) drag.current = { x: e.clientX, acc: 0, live: false };
@@ -431,6 +433,10 @@ export const App: React.FC = () => {
       // GLB car: past a few pixels the live engine takes over, and gets the press it missed
       if (Math.abs(d.acc) < 6 || d.live) return;
       d.live = true;
+      // The engine drops a press while it is in rendered mode, and the effect below clears that only after this
+      // event: so leave rendered mode here, first, and keep the camera where the frame showed (no snap to a view)
+      handoverRef.current = true;
+      engineRef.current?.setRenderedBody(false);
       flushSync(() => setLiveSpin(true));
       containerRef.current?.dispatchEvent(new MouseEvent('mousedown', { clientX: e.clientX, clientY: e.clientY, bubbles: true }));
       return;
@@ -478,7 +484,9 @@ export const App: React.FC = () => {
     if (route.name === 'configure') engine.setAutoRotate(autoRotate); // the engine refuses to turn while a frame is showing
     engine.handleResize();
     applyInsetRef.current();
-    if (route.name === 'configure') engine.setCameraPreset(cameraView, { instant: rendered });
+    const handover = handoverRef.current;
+    handoverRef.current = false;
+    if (route.name === 'configure' && !handover) engine.setCameraPreset(cameraView, { instant: rendered });
   }, [rendered, stage, route.name]);
 
   // Keep the car centred in the space the panel leaves
