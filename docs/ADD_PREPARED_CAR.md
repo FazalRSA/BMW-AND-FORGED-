@@ -227,6 +227,15 @@ scaled by `HERO_PAINTGAIN` 0.55, and the app's placeholder plates are left out. 
 (`git show 588c06b:public/hero/<car>-1600.webp`) and keep the better one: on 23 Nov the four originals were still more dramatic than the
 tuned render (lower, closer camera, harder contrast), so they stay, with their own wheels (not FSA001); the other 15 cars use the render.
 
+**2 Dec 2026: the 14 web cars' stills were rendered again.** They had pale grey "clay" tyres and flat black rims. Two causes, both in
+`render_car.py --hero`: the car's own tyres left the engine with its live-view brightness lift (base colour x 5.5, clamped only in the
+engine's shader) and were drawn over the still's tyres, so they are now dropped; and the still's own rubber was mid-grey under the
+strong key, mostly from its rough specular lobe, so `HERO_RUBBER` ("albedo,specular level") defaults to `0.003,0.02`. The rims are now
+FSA003 in the Hyper Black photo recipe (`HERO_RIMFINISH='#727276,1,0.38,0'`), a combination the shop stocks. One command does the lot:
+`scripts/prerender/heroes.sh <decoded rims dir> <work dir> [car ...]` (export, render, pack; about 1.5 minutes a car on two CPU cores;
+it runs under the bpy wheel or, without it, inside the Blender binary through `scripts/prerender/blender_run.py`). The four reference
+stills are not touched by it.
+
 `/hero/` is cached for a day plus a week and the stills keep their names, so `HERO_VERSION` in `components/journey/HeroStage.tsx`
 is part of every still's URL: bump it whenever a still changes.
 

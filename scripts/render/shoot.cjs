@@ -40,6 +40,12 @@ const RIMS = rimDir || path.join(path.dirname(specFile), 'rims');
   fs.mkdirSync(out, { recursive: true });
   for (const s of specs) {
     const p = await b.newPage({ viewport: { width: s.w || 1280, height: s.h || 800 } });
+    // This sandbox fires requestIdleCallback at a 5 s floor whatever its timeout, so a rim size the car does not start on
+    // (prepared a slice per idle moment) took minutes and the shot showed a wheel with no spokes. Idle work runs at once here.
+    await p.addInitScript(() => {
+      window.requestIdleCallback = (fn) => setTimeout(() => { const t = performance.now(); fn({ didTimeout: false, timeRemaining: () => Math.max(0, 40 - (performance.now() - t)) }); }, 1);
+      window.cancelIdleCallback = (h) => clearTimeout(h);
+    });
     const errs = [];
     p.on('pageerror', e => errs.push('pageerror: ' + e.message));
     p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text().slice(0, 200)); });

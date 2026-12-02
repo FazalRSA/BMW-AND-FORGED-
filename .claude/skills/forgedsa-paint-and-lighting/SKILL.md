@@ -26,7 +26,8 @@ black reflection cove with one overhead softbox. The softbox studio values furth
 | `ring` | 1 | `?stageRing=` | the wrap ring |
 | `floorEnv` | 0.5 | `?stageFloorEnv=` | the lit floor as the paint sees it in the cove |
 | `exposure` | 1.2 | `?stageExp=` | multiplies the paint's exposure |
-| `parts` | 0.35 | `?stageParts=` | the share of the cove that glass, carbon, chrome, trim and lamps mirror |
+| `parts` | 0.35 | `?stageParts=` | the share of the cove that carbon, chrome, trim and lamps mirror |
+| `glass` | 0.06 | `?stageGlass=` | the share of the cove that window glass mirrors (at 0.35 the X5's windscreen was a white sheet from the front) |
 
 - Frozen paints keep the soft cove. The paint finish table (`VIEWER_FINISH`) is shared with the viewer
   look: on the stage a paint's metalness, roughness and clear coat come from that table by paint type

@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import type { WheelFinish } from '../types';
+import { WHEEL_FINISHES } from '../data/configuratorData';
 
 /**
  * Wheel finishes, built the way the real coatings are layered.
@@ -44,7 +45,40 @@ export interface FinishLook {
   flop: number;
 }
 
-type FinishInput = Pick<WheelFinish, 'hex' | 'metalness' | 'roughness' | 'clearcoat'>;
+type FinishInput = Pick<WheelFinish, 'hex' | 'metalness' | 'roughness' | 'clearcoat'> & { id?: string };
+
+/**
+ * Photo-matched recipes per catalogue finish: [hex, metalness, roughness, clearcoat, coatRoughness, brush, grain,
+ * barrelTone]. Calibrated against the website's product photographs for the path-traced wheel layers
+ * (scripts/prerender/wheel-combos.ts explains the columns; brush, grain and barrelTone are Cycles-only).
+ *
+ * Since Dec 2026 the live wheels use the first four numbers too. With the catalogue's own numbers a live Silver or
+ * Gold came out as a saturated near-mirror, while the same wheel's path-traced layer (what the stage shows at rest)
+ * is the photographs' satin metal: the finish changed the moment the car was turned, and the mirror showed every
+ * ripple of the rim meshes. Compared on the X5 (FSA003 21", front wheel) against the layers, side by side.
+ */
+export const PHOTO_RECIPES: Record<string, [string, number, number, number, number, number, number, number]> = {
+  hyper_black: ['#727276', 1, 0.38, 0, 0.03, 0.8, 0.3, 0.9],
+  silver: ['#cecece', 1, 0.42, 0, 0.03, 0.8, 0.3, 1],
+  pure_bronze: ['#9a6f55', 1, 0.45, 0, 0.03, 0.7, 0.25, 0.9],
+  liquid_metal: ['#d8dbdf', 1, 0.12, 0, 0.03, 0.4, 0.08, 0.95],
+  polished_face: ['#e0e0e0', 1, 0.16, 0, 0.03, 0.3, 0.06, 0.9],
+  gold: ['#d6c39d', 1, 0.5, 0, 0.03, 0.5, 0.2, 0.95]
+};
+
+/**
+ * The numbers a live wheel is drawn from: the finish's photo-matched recipe while its catalogue row still holds the
+ * stock numbers, the row's own numbers once /admin has changed them (so an edit there still shows at once) and for a
+ * finish without a recipe.
+ */
+function liveFinishInput(f: FinishInput): FinishInput {
+  const recipe = f.id ? PHOTO_RECIPES[f.id] : undefined;
+  const stock = f.id ? (WHEEL_FINISHES as Record<string, WheelFinish | undefined>)[f.id] : undefined;
+  if (!recipe || !stock) return f;
+  const same = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+  const untouched = f.hex.toLowerCase() === stock.hex.toLowerCase() && same(f.metalness, stock.metalness) && same(f.roughness, stock.roughness) && same(f.clearcoat, stock.clearcoat);
+  return untouched ? { hex: recipe[0], metalness: recipe[1], roughness: recipe[2], clearcoat: recipe[3] } : f;
+}
 
 export function finishKind(f: FinishInput): FinishKind {
   const c = new THREE.Color(f.hex); // sRGB hex -> linear working colour
@@ -57,7 +91,8 @@ export function finishKind(f: FinishInput): FinishKind {
   return 'metallic-paint';
 }
 
-export function finishLook(f: FinishInput): FinishLook {
+export function finishLook(input: FinishInput): FinishLook {
+  const f = liveFinishInput(input);
   const kind = finishKind(f);
   const color = new THREE.Color(f.hex);
   const clamp = THREE.MathUtils.clamp;
