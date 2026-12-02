@@ -684,6 +684,15 @@ if a.hero:
     if not rim_files[0]: sys.exit('--hero needs --rims <front.glb>[,<rear.glb>]')
     for o in [o for o in sc.objects if o.type == 'MESH' and o.data.materials and o.data.materials[0].name == 'rubber']:
         bpy.data.objects.remove(o, do_unlink=True)   # the stand-ins; real tyres below
+    # A web car's own tyres leave the engine with its live-view brightness lift (base colour x 5.5, clamped in the engine's
+    # shader only), so Cycles drew them as pale grey clay over the tyres built below. The still has its own tyres: drop them.
+    for o in [o for o in sc.objects if o.type == 'MESH']:
+        own = {i for i, m in enumerate(o.data.materials) if m and re.match(r'(?i)^(tire|tyre)', m.name)}
+        if not own: continue
+        if len(own) == len(o.data.materials): bpy.data.objects.remove(o, do_unlink=True); continue
+        bm_ = bmesh.new(); bm_.from_mesh(o.data)   # joined with other parts: only the tyre's faces go
+        bmesh.ops.delete(bm_, geom=[f for f in bm_.faces if f.material_index in own], context='FACES')
+        bm_.to_mesh(o.data); bm_.free()
     def matp(name, col, met, rough, coat=0.0):
         m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
         b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Metallic'].default_value = met
@@ -691,7 +700,12 @@ if a.hero:
         return m
     for o in [o for o in sc.objects if o.type == 'MESH' and re.match(r'(?i)^plate', o.name)]:
         bpy.data.objects.remove(o, do_unlink=True)   # the app's placeholder plates: the reference stills have none
-    rubber = matp('hero_rubber', (0.022, 0.022, 0.023), 0.0, 0.62)
+    # The key is strong for the materials here (the floor is 0.10 and the paint is scaled by HERO_PAINTGAIN for the same
+    # reason): with a real rubber's albedo and the default specular the tyres came out mid-grey, like clay, and most of that
+    # was the rough specular lobe of the key, not the diffuse. HERO_RUBBER is "albedo,specular level" (0.5 = the default 4 %).
+    _rb, _rs = (float(v) for v in os.environ.get('HERO_RUBBER', '0.003,0.02').split(','))
+    rubber = matp('hero_rubber', (_rb, _rb, _rb * 1.04), 0.0, 0.6)
+    rubber.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = _rs
     disc_m = matp('hero_disc', (0.42, 0.42, 0.43), 1.0, 0.32)
     cal_m = matp('hero_caliper', (0.55, 0.02, 0.02), 0.0, 0.3, 1.0)
     steel_m = matp('hero_cal_steel', (0.045, 0.045, 0.05), 1.0, 0.4)
