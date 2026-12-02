@@ -703,7 +703,8 @@ if a.hero:
     # The key is strong for the materials here (the floor is 0.10 and the paint is scaled by HERO_PAINTGAIN for the same
     # reason): with a real rubber's albedo and the default specular the tyres came out mid-grey, like clay, and most of that
     # was the rough specular lobe of the key, not the diffuse. HERO_RUBBER is "albedo,specular level" (0.5 = the default 4 %).
-    _rb, _rs = (float(v) for v in os.environ.get('HERO_RUBBER', '0.003,0.02').split(','))
+    try: _rb, _rs = (float(v) for v in os.environ.get('HERO_RUBBER', '0.003,0.02').split(','))
+    except ValueError: sys.exit(f"HERO_RUBBER {os.environ.get('HERO_RUBBER')!r}: expected '<albedo>,<specular level>', e.g. 0.003,0.02")
     rubber = matp('hero_rubber', (_rb, _rb, _rb * 1.04), 0.0, 0.6)
     rubber.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = _rs
     disc_m = matp('hero_disc', (0.42, 0.42, 0.43), 1.0, 0.32)

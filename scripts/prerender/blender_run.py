@@ -12,4 +12,9 @@ except ValueError:
     sys.exit('usage: blender -b -P blender_run.py -- <script.py> [arguments]')
 if not sys.argv:
     sys.exit('usage: blender -b -P blender_run.py -- <script.py> [arguments]')
-runpy.run_path(sys.argv[0], run_name='__main__')
+try:
+    runpy.run_path(sys.argv[0], run_name='__main__')
+except OSError as e:   # the script itself is missing or unreadable; its own errors keep their tracebacks
+    if getattr(e, 'filename', None) == sys.argv[0]:
+        sys.exit(f'blender_run.py: cannot run {sys.argv[0]}: {e.strerror}')
+    raise

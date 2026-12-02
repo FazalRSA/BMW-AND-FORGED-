@@ -6,7 +6,14 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { BMW_MODELS, BMW_PAINTS } from '../../data/configuratorData';
 
-const src = readFileSync(fileURLToPath(new URL('../../components/journey/HeroStage.tsx', import.meta.url)), 'utf8');
+const file = fileURLToPath(new URL('../../components/journey/HeroStage.tsx', import.meta.url));
+let src = '';
+try {
+  src = readFileSync(file, 'utf8');
+} catch (err) {
+  console.error(`could not read ${file}: ${(err as Error).message}`);
+  process.exit(1);
+}
 const re = /carId: '([^']+)'[^}]*paintId: '([^']+)'/g;
 let m: RegExpExecArray | null;
 let n = 0;
