@@ -1590,6 +1590,24 @@ export class CarConfiguratorEngine {
     });
     if (!all.length) return;
     const toLocal = new THREE.Matrix4().copy(this.bodyMeshGroup.matrixWorld).invert();
+    // The model's own number plates (a "NumberPlate" material: the X3 and X5 files carry a "UK PL8TE" plate) were drawn
+    // beside ours. Ours takes the own plate's place at each end, and the own plate is hidden.
+    const ownPlateRe = /number.?plate|licen[cs]e.?plate/i;
+    const ownPlate: { front: THREE.Box3 | null; rear: THREE.Box3 | null } = { front: null, rear: null };
+    const carMidZ = (carBox.min.z + carBox.max.z) / 2;
+    model.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const own = mats.filter((m) => m && ownPlateRe.test(m.name));
+      if (!own.length) return;
+      const b = new THREE.Box3().setFromObject(mesh).applyMatrix4(toLocal);
+      if (b.isEmpty()) return;
+      const end = b.getCenter(new THREE.Vector3()).z < carMidZ ? 'rear' : 'front';
+      ownPlate[end] = ownPlate[end] ? ownPlate[end]!.union(b) : b;
+      if (own.length === mats.length) mesh.visible = false;
+      else own.forEach((m) => (m.visible = false));
+    });
     const third = (carBox.max.z - carBox.min.z) / 3;
     const ray = new THREE.Raycaster();
     const bounds = new THREE.Box3();
@@ -1608,6 +1626,12 @@ export class CarConfiguratorEngine {
         if (bounds.min.x > 0 || bounds.max.x < 0 || bounds.max.y < yMin || bounds.min.y > yMax) return false;
         return rear ? bounds.min.z <= carBox.min.z + third : bounds.max.z >= carBox.max.z - third;
       });
+      const ownBox = ownPlate[rear ? 'rear' : 'front'];
+      if (ownBox) {
+        const out = new THREE.Vector3(0, 0, dz).transformDirection(this.carGroup.matrixWorld).transformDirection(toLocal).negate();
+        place(rear, ownBox.getCenter(new THREE.Vector3()), out, 0.01);
+        return;
+      }
       if (!meshes.length) return;
       let best: { point: THREE.Vector3; normal: THREE.Vector3; score: number } | null = null;
       const local = new THREE.Vector3();
@@ -1636,14 +1660,16 @@ export class CarConfiguratorEngine {
       // behind the nose, so the plate sat inside the intake). A front plate stands at most 8 cm behind the nose, as on
       // a grille bracket. The other cars' front plates sit 6 cm back or less, so they are not moved.
       if (!rear && zEnd - point.z > 0.12) point.z = zEnd - 0.08;
-      const n = best.normal.transformDirection(toLocal);
+      place(rear, point, best.normal.transformDirection(toLocal), 0.03);
+    };
+    const place = (rear: boolean, point: THREE.Vector3, n: THREE.Vector3, offset: number) => {
       n.x = 0;
       n.y = THREE.MathUtils.clamp(n.y, -0.05, 0.28);
       n.normalize();
       const black = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.6 });
       const face = new THREE.MeshStandardMaterial({ map: plateTexture(rear, this.renderer.capabilities.getMaxAnisotropy()), roughness: 0.55, metalness: 0 });
       const plate = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.111, 0.008), [black, black, black, black, face, black]);
-      plate.position.copy(point).addScaledVector(n, 0.03);
+      plate.position.copy(point).addScaledVector(n, offset);
       plate.up.set(0, 1, 0);
       plate.lookAt(plate.position.clone().add(n));
       plate.castShadow = true;
@@ -3034,7 +3060,9 @@ export class CarConfiguratorEngine {
           std.envMap = map;
           std.needsUpdate = true;
         }
-        std.envMapIntensity = (std.userData.envOwn as number) * intensity;
+        // On the stage, window glass (and its reflection overlay) takes a smaller share than the other parts (STAGE.glass)
+        const stageGlass = this.look === 'stage' && (std.userData.partKind === 'glass' || std.name === 'glass_reflection');
+        std.envMapIntensity = (std.userData.envOwn as number) * (stageGlass ? this.scene.environmentIntensity * STAGE.glass : intensity);
       }
     });
   }
@@ -3048,6 +3076,13 @@ export class CarConfiguratorEngine {
       if (!mesh.isMesh) return;
       for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
         const g = m as THREE.MeshPhysicalMaterial;
+        // The glass's reflection overlay (glassReflectionMaterial) is what draws the arc: mirror-smooth and additive, it
+        // turned the X5's windscreen into a white sheet on the stage. It gets the same roughness as the glass.
+        if (g?.name === 'glass_reflection') {
+          if (!g.userData.studioGlass) g.userData.studioGlass = { specularIntensity: g.specularIntensity, roughness: g.roughness };
+          g.roughness = gloss ? GLOSS_COVE.glassRough : (g.userData.studioGlass as { roughness: number }).roughness;
+          continue;
+        }
         if (!g || g.userData.partKind !== 'glass' || !('specularIntensity' in g)) continue;
         if (!g.userData.studioGlass) g.userData.studioGlass = { specularIntensity: g.specularIntensity, roughness: g.roughness };
         const base = g.userData.studioGlass as { specularIntensity: number; roughness: number };

@@ -146,6 +146,12 @@ export const STAGE = {
    * windscreen and carbon roof, seen from above). 0.35 of the key leaves the carbon roof a grey, as in the stills.
    */
   parts: urlNum('stageParts', 0.35),
+  /**
+   * The share of the cove that window glass mirrors. At the parts' 0.35 an upright windscreen seen from the front
+   * (the X5, the X3) mirrored the overhead softbox as a flat white sheet; the path-traced frames of the same view show
+   * dark glass with the cabin behind it. Compared on the X5 from the front with ?stageGlass=.
+   */
+  glass: urlNum('stageGlass', 0.06),
   /** Floor plane size (m); the pool has faded out well before its edge. */
   size: 40
 };

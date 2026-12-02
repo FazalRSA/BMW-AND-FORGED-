@@ -30,6 +30,6 @@ export const configuratorPaint: PaintRenderer = {
     return material;
   },
   apply(material, finish) {
-    applyFinishLook(material, finishLook(finish.paint));
+    applyFinishLook(material, finishLook({ ...finish.paint, id: finish.id })); // the id picks the photo-matched recipe
   },
 };

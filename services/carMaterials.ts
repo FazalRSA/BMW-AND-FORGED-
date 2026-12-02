@@ -59,6 +59,10 @@ export function classifyPart(names: string, m: THREE.MeshStandardMaterial): Part
   const transparent = m.transparent || m.opacity < 1;
   const emissive = m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b > 0.5 || !!m.emissiveMap);
   if (RE.interior.test(names)) return 'interior';
+  // The X3, X3 30e, X1 and M3 CS files call their window glass "Mirror" (an untextured default material: white, fully
+  // metallic, fully rough). Read as chrome it mirrored the stage's overhead softbox: a white windscreen and roof. A real
+  // door-mirror material ("Mirror" on the iX3, "MirrorSurface" on the X5) is smooth and grey, and stays chrome.
+  if (/^mirror(\.\d+)?$/i.test(m.name) && !m.map && m.metalness >= 0.9 && m.roughness >= 0.9 && luminance(m.color) > 0.9) return 'glass';
   // red glass is a tail-light lens whatever the file calls it ("glass_red" on the M5)
   if (RE.glass.test(names) && (isRed(m.color) || /red/i.test(names))) return 'tailLens';
   if (RE.glass.test(names) && !RE.lightish.test(names)) return 'glass';
